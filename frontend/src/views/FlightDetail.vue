@@ -76,6 +76,7 @@
           rows="3"
         />
         <button class="btn save-btn" @click="saveNotes">SAVE NOTES</button>
+        <span v-if="notesStatus" class="notes-status">{{ notesStatus }}</span>
       </div>
     </template>
 
@@ -103,6 +104,7 @@ const store  = useStore()
 const flight   = ref(null)
 const loading  = ref(true)
 const notes    = ref('')
+const notesStatus = ref('')
 const anomalies = ref([])
 const replaying      = ref(false)
 const replayProgress = ref(1)
@@ -113,12 +115,17 @@ onMounted(async () => {
     const { data } = await api.get(`/flights/${route.params.id}`)
     flight.value = data
     notes.value  = data.notes || ''
-    const anRes  = await api.get(`/analytics/anomalies/${route.params.id}`)
-    anomalies.value = anRes.data
   } catch {
     flight.value = null
   } finally {
     loading.value = false
+  }
+  if (!flight.value) return
+  try {
+    const anRes = await api.get(`/analytics/flights/${route.params.id}/anomalies`)
+    anomalies.value = anRes.data
+  } catch {
+    anomalies.value = []  // anomalies are optional; never hide the flight because of them
   }
 })
 
@@ -146,12 +153,22 @@ function doExport(fmt) {
 }
 
 async function saveNotes() {
-  await api.patch(`/flights/${route.params.id}`, { notes: notes.value })
+  notesStatus.value = 'SAVING...'
+  try {
+    await api.patch(`/flights/${route.params.id}`, { notes: notes.value })
+    notesStatus.value = 'SAVED'
+  } catch (e) {
+    notesStatus.value = e.response?.data?.detail || 'SAVE FAILED'
+  }
 }
 
 async function confirmDelete() {
   if (!confirm(`Delete mission ${flight.value?.mission_id}? This cannot be undone.`)) return
-  await store.dispatch('flights/delete', route.params.id)
+  await store.dispatch('flights/deleteFlight', Number(route.params.id))
+  if (store.state.flights.error) {
+    alert(store.state.flights.error)
+    return
+  }
   router.push('/')
 }
 
@@ -237,6 +254,7 @@ const rcData    = computed(() => telemetry.value.map(s => s.rc_signal ?? 0))
 
 .anomalies-section { border-bottom: 1px solid var(--border); }
 .notes-section { padding: 16px 20px; }
+.notes-status { margin-left: 12px; font-size: 12px; opacity: 0.8; }
 
 .section-title {
   font-size: 10px; letter-spacing: 2px; color: var(--text-dim);

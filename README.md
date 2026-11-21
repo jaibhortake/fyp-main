@@ -71,6 +71,8 @@ npm run dev
 | **DJI** | Use [AirData](https://airdata.com) or [CsvView](https://www.phantompilots.com/attachments/csvview-zip.99589/) to decode the binary `.txt` to CSV first |
 | **Litchi** | Export from the Litchi app → `Flights` → `Export CSV` |
 
+Want to try it without your own logs? Upload any file from [`samples/`](samples/). You can select several files at once; re-uploading a log you already imported is kept but flagged as a likely duplicate.
+
 ## Project Structure
 
 ```
@@ -85,12 +87,14 @@ fyp-main/
 │       ├── parsers/         # DJI + Litchi CSV parsers
 │       ├── analytics/       # Stats, anomaly detection, battery health
 │       └── routers/         # flights, auth, analytics, export
+│   └── tests/               # pytest suite (parsers, analytics, API)
 ├── frontend/
 │   └── src/
 │       ├── views/           # Dashboard, FlightDetail, Analytics, BatteryHealth, Login
 │       ├── components/      # dashboard/, maps/, charts/, common/
 │       ├── store/           # Vuex modules: auth, flights, analytics
 │       └── utils/           # api.js, helpers.js, constants.js
+├── samples/                 # Demo flight logs for testing uploads
 ├── docker-compose.yml       # Dev stack
 ├── docker-compose.prod.yml  # Production stack
 └── docs/                    # API, deployment, user guide, dev guide
@@ -100,7 +104,12 @@ fyp-main/
 
 ```bash
 cd backend
-pytest -q
+pytest -q            # backend tests (uses a temporary SQLite DB)
+ruff check app/ tests/
+
+cd ../frontend
+npm run lint         # lint:fix to auto-fix
+npm run build
 ```
 
 ## Contributing

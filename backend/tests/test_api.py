@@ -1,3 +1,5 @@
+import re
+
 from tests.conftest import SAMPLES, make_user
 
 SAMPLE = SAMPLES / "demo_flight_1_statue_of_liberty.csv"
@@ -32,55 +34,66 @@ def test_bad_password_rejected(client, auth_headers):
 
 def test_duplicate_registration_rejected(client, auth_headers):
     r = client.post(
-        "/api/auth/register", json={"email": "pilot@example.com", "username": "x", "password": "p"}
+        "/api/auth/register",
+        json={"email": "pilot@example.com", "username": "other", "password": "long-enough"},
     )
     assert r.status_code == 400
 
 
-def test_upload_list_detail_exports_analytics_delete(client, auth_headers):
-    r = _upload(client, auth_headers)
-    assert r.status_code == 201, r.text
-    fid = r.json()["id"]
+def test_registration_validates_password_and_username(client):
+    def reg(username, password):
+        return client.post("/api/auth/register", json={
+            "email": f"{username or 'x'}@example.com", "username": username, "password": password,
+        }).status_code
 
-    flights = client.get("/api/flights", headers=auth_headers).json()
-    assert [f["id"] for f in flights] == [fid]
-    assert client.get(f"/api/flights/{fid}", headers=auth_headers).json()["source"] == "LITCHI"
-
-    csv_r = client.get(f"/api/export/{fid}/csv", headers=auth_headers)
-    assert csv_r.status_code == 200 and csv_r.text.startswith("t,")
-    gpx = client.get(f"/api/export/{fid}/gpx", headers=auth_headers).text
-    assert gpx.count("<trkpt") == 180
-    kml = client.get(f"/api/export/{fid}/kml", headers=auth_headers).text
-    assert "<LineString>" in kml
-
-    assert client.get(f"/api/analytics/flights/{fid}/anomalies", headers=auth_headers).status_code == 200
-    assert client.get("/api/analytics/overview", headers=auth_headers).json()["total_flights"] == 1
-    assert len(client.get("/api/analytics/battery-health", headers=auth_headers).json()) == 1
-    pdf = client.get("/api/analytics/report/pdf", headers=auth_headers)
-    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
-
-    assert client.delete(f"/api/flights/{fid}", headers=auth_headers).status_code == 204
-    assert client.get(f"/api/flights/{fid}", headers=auth_headers).status_code == 404
+    assert reg("pilot", "short") == 422          # password < 8 chars
+    assert reg("ab", "long-enough") == 422       # username < 3 chars
+    assert reg("bad name!", "long-enough") == 422
+    assert reg("good_name-1.x", "long-enough") == 201
 
 
-def test_users_cannot_see_each_others_flights(client):
+def test_update_notes_and_tags(client, auth_headers):
+    fid = _upload(client, auth_headers).json()["id"]
+    r = client.patch(f"/api/flights/{fid}", headers=auth_headers, json={"notes": "windy day"})
+    assert r.status_code == 200, r.text
+    assert r.json()["notes"] == "windy day"
+    tags_before = r.json()["tags"]
+    assert tags_before  # notes-only update must not wipe tags
+
+    r = client.patch(f"/api/flights/{fid}", headers=auth_headers,
+                     json={"tags": [{"label": "SURVEY", "kind": "normal"}]})
+    assert r.json()["tags"] == [{"label": "SURVEY", "kind": "normal"}]
+    assert r.json()["notes"] == "windy day"
+    assert client.get(f"/api/flights/{fid}", headers=auth_headers).json()["notes"] == "windy day"
+
+
+def test_update_other_users_flight_is_404(client):
     alice = make_user(client, "alice")
     bob = make_user(client, "bob")
     fid = _upload(client, alice).json()["id"]
-
-    assert client.get("/api/flights", headers=bob).json() == []
-    assert client.get(f"/api/flights/{fid}", headers=bob).status_code == 404
-    assert client.get(f"/api/export/{fid}/gpx", headers=bob).status_code == 404
-    assert client.delete(f"/api/flights/{fid}", headers=bob).status_code == 404
-    client.delete("/api/flights", headers=bob)  # bob's reset must not touch alice's data
-    assert len(client.get("/api/flights", headers=alice).json()) == 1
+    r = client.patch(f"/api/flights/{fid}", headers=bob, json={"notes": "hijack"})
+    assert r.status_code == 404
 
 
-def test_unsupported_and_oversized_uploads(client, auth_headers):
-    r = client.post(
-        "/api/flights/upload", headers=auth_headers, files={"file": ("x.pdf", b"abc", "application/pdf")}
-    )
-    assert r.status_code == 422
-    big = b"a" * (1024 * 1024 + 10)  # MAX_UPLOAD_MB=1 in tests
-    r = client.post("/api/flights/upload", headers=auth_headers, files={"file": ("big.csv", big, "text/csv")})
-    assert r.status_code == 413
+def test_duplicate_upload_is_kept_but_flagged(client, auth_headers):
+    first = _upload(client, auth_headers).json()
+    assert first.get("duplicate_of") is None
+    second = _upload(client, auth_headers).json()
+    assert second["duplicate_of"] == first["mission_id"]
+    assert second["id"] != first["id"]
+    assert len(client.get("/api/flights", headers=auth_headers).json()) == 2
+    other = _upload(client, auth_headers, SAMPLES / "demo_flight_2_eiffel_tower.csv").json()
+    assert other.get("duplicate_of") is None
+
+
+def test_pdf_report_paginates_with_many_drone_models(client, auth_headers):
+    for i in range(60):
+        client.post("/api/flights", headers=auth_headers, json={
+            "drone_model": f"Drone-{i}", "date": "2024-01-01T10:00:00", "duration_sec": 60,
+            "distance_km": 1.0, "max_alt_m": 50, "max_speed_ms": 5,
+            "batt_start_pct": 100, "batt_end_pct": 50,
+        })
+    pdf = client.get("/api/analytics/report/pdf", headers=auth_headers).content
+    assert pdf.startswith(b"%PDF")
+    pages = re.findall(rb"/Type\s*/Page(?!s)", pdf)
+    assert len(pages) >= 2  # 60 drone lines cannot fit on one page

@@ -30,7 +30,7 @@
             </button>
             <label class="btn primary" style="cursor: pointer; margin: 0; margin-left: 8px;">
                + UPLOAD MORE
-              <input type="file" accept=".txt,.csv" @change="handleUpload" hidden />
+              <input type="file" accept=".txt,.csv" multiple @change="handleUpload" hidden />
             </label>
           </div>
         </div>
@@ -39,9 +39,16 @@
           <div class="header-actions">
             <label class="btn primary" style="cursor: pointer; margin: 0;">
                + UPLOAD FLIGHT LOG
-              <input type="file" accept=".txt,.csv" @change="handleUpload" hidden />
+              <input type="file" accept=".txt,.csv" multiple @change="handleUpload" hidden />
             </label>
           </div>
+        </div>
+
+        <div v-if="uploadNotices.length" class="upload-notices">
+          <div v-for="(n, i) in uploadNotices" :key="i" class="upload-notice" :class="`notice-${n.kind}`">
+            {{ n.text }}
+          </div>
+          <button class="notice-close" @click="uploadNotices = []" title="Dismiss">✕</button>
         </div>
 
         <FlightMap
@@ -73,13 +80,14 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useStore } from 'vuex'
 import StatsCards   from '../components/dashboard/StatsCards.vue'
 import FiltersPanel from '../components/dashboard/FiltersPanel.vue'
 import FlightList   from '../components/dashboard/FlightList.vue'
 import FlightMap    from '../components/maps/FlightMap.vue'
-import FlightMap3D  from '../components/maps/FlightMap3D.vue'
+// three.js is large – only download it when the 3D view is opened
+const FlightMap3D = defineAsyncComponent(() => import('../components/maps/FlightMap3D.vue'))
 import TelemetryChart from '../components/charts/TelemetryChart.vue'
 
 const store = useStore()
@@ -129,15 +137,32 @@ function toggleReplay() {
   replayRaf = requestAnimationFrame(tick)
 }
 
+// Messages shown after an upload: errors and "looks like a duplicate" warnings
+const uploadNotices = ref([])
+
 async function handleUpload(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  try {
-    await store.dispatch('flights/upload', file)
-    await store.dispatch('analytics/fetchOverview')
-  } catch {
-    // Error message is already stored in the flights store (state.error)
+  const files = Array.from(e.target.files || [])
+  if (!files.length) return
+  uploadNotices.value = []
+  let uploaded = 0
+  for (const file of files) {
+    try {
+      const flight = await store.dispatch('flights/upload', file)
+      uploaded++
+      if (flight?.duplicate_of) {
+        uploadNotices.value.push({
+          kind: 'warn',
+          text: `${file.name}: looks like a duplicate of ${flight.duplicate_of} (both copies kept).`,
+        })
+      }
+    } catch (err) {
+      uploadNotices.value.push({
+        kind: 'error',
+        text: `${file.name}: ${store.state.flights.error || err.message || 'Upload failed'}`,
+      })
+    }
   }
+  if (uploaded) await store.dispatch('analytics/fetchOverview')
   e.target.value = ''
 }
 
@@ -150,6 +175,20 @@ const rcData    = computed(() => telemetry.value.map(s => s.rc_signal ?? 0))
 </script>
 
 <style scoped>
+.upload-notices {
+  position: relative;
+  padding: 8px 40px 8px 24px;
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 12px;
+}
+.upload-notice { padding: 2px 0; }
+.notice-error { color: var(--red, #ef4444); }
+.notice-warn  { color: var(--amber, #f59e0b); }
+.notice-close {
+  position: absolute; top: 6px; right: 12px;
+  background: none; border: none; color: inherit; cursor: pointer; opacity: 0.6;
+}
+.notice-close:hover { opacity: 1; }
 .dashboard { 
   display: flex; flex-direction: column; 
   height: calc(100vh - var(--topbar-h)); 

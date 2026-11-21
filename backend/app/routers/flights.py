@@ -113,7 +113,46 @@ async def upload_flight_log(
         raw_path=[p.__dict__ for p in parsed.path],
         telemetry=[t.__dict__ for t in parsed.telemetry],
     )
+    duplicate = _find_duplicate(db, flight)
     db.add(flight)
+    db.commit()
+    db.refresh(flight)
+    # Keep both copies, but tell the client so it can warn the user.
+    flight.duplicate_of = duplicate.mission_id if duplicate else None
+    return flight
+
+
+def _find_duplicate(db: Session, flight: models.Flight) -> Optional[models.Flight]:
+    """An existing flight of the same owner with the same start time, duration,
+    source and number of GPS points is treated as a re-upload of the same log."""
+    candidates = db.query(models.Flight).filter(
+        models.Flight.owner_id == flight.owner_id,
+        models.Flight.date == flight.date,
+        models.Flight.duration_sec == flight.duration_sec,
+        models.Flight.source == flight.source,
+    ).all()
+    n_points = len(flight.raw_path or [])
+    return next((c for c in candidates if len(c.raw_path or []) == n_points), None)
+
+
+@router.patch("/{flight_id}", response_model=schemas.FlightOut)
+def update_flight(
+    flight_id: int,
+    payload: schemas.FlightUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    flight = db.query(models.Flight).filter(
+        models.Flight.id == flight_id,
+        models.Flight.owner_id == current_user.id,
+    ).first()
+    if not flight:
+        raise HTTPException(status_code=404, detail="Flight not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("notes") is not None:
+        flight.notes = changes["notes"]
+    if changes.get("tags") is not None:
+        flight.tags = changes["tags"]
     db.commit()
     db.refresh(flight)
     return flight

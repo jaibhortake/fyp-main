@@ -1,5 +1,4 @@
 import io
-from PyPDF2 import PdfWriter, PdfReader
 from reportlab.pdfgen import canvas
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -64,10 +63,19 @@ def export_analytics_report_pdf(
     can = canvas.Canvas(packet)
     can.setFont("Helvetica-Bold", 16)
     can.drawString(50, 800, "DroneVault Analytics Report")
-    
-    can.setFont("Helvetica", 12)
+
     y = 760
-    
+
+    def line(x, text, font=("Helvetica", 12), step=20):
+        """Draw one line, starting a new page when we reach the bottom margin."""
+        nonlocal y
+        if y < 60:
+            can.showPage()
+            y = 800
+        can.setFont(*font)
+        can.drawString(x, y, text)
+        y -= step
+
     lines = [
         f"Total Missions: {overview.get('total_flights', 0)}",
         f"Total Airtime (hr): {overview.get('total_duration_hr', 0)}",
@@ -77,42 +85,19 @@ def export_analytics_report_pdf(
         f"Average Flight Time (min): {overview.get('avg_duration_min', 0)}",
         f"Average Distance (km): {overview.get('avg_distance_km', 0)}",
     ]
-    
-    for line in lines:
-        can.drawString(50, y, line)
-        y -= 20
-        
-    y -= 10
-    can.setFont("Helvetica-Bold", 14)
-    can.drawString(50, y, "Flights by Drone Model")
-    can.setFont("Helvetica", 12)
-    y -= 20
-    for drone, count in overview.get("flights_by_drone", {}).items():
-        can.drawString(70, y, f"- {drone}: {count}")
-        y -= 20
-        
-    y -= 10
-    can.setFont("Helvetica-Bold", 14)
-    can.drawString(50, y, "Flights by Source")
-    can.setFont("Helvetica", 12)
-    y -= 20
-    for src, count in overview.get("flights_by_source", {}).items():
-        can.drawString(70, y, f"- {src}: {count}")
-        y -= 20
+    for text in lines:
+        line(50, text)
+
+    for title, key in (("Flights by Drone Model", "flights_by_drone"), ("Flights by Source", "flights_by_source")):
+        y -= 10
+        line(50, title, font=("Helvetica-Bold", 14))
+        for name, count in overview.get(key, {}).items():
+            line(70, f"- {name}: {count}")
 
     can.save()
-    packet.seek(0)
-    
-    new_pdf = PdfReader(packet)
-    output = PdfWriter()
-    output.add_page(new_pdf.pages[0])
-    
-    out_stream = io.BytesIO()
-    output.write(out_stream)
-    out_stream.seek(0)
 
     return StreamingResponse(
-        iter([out_stream.getvalue()]),
+        iter([packet.getvalue()]),
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="analytics_report.pdf"'}
     )

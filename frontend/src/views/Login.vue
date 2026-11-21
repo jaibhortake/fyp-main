@@ -36,11 +36,11 @@
         </div>
         <div class="form-group">
           <label>USERNAME</label>
-          <input v-model="reg.username" type="text" placeholder="callsign" required />
+          <input v-model="reg.username" type="text" placeholder="callsign (3-32: letters, digits, _ . -)" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required />
         </div>
         <div class="form-group">
           <label>PASSWORD</label>
-          <input v-model="reg.password" type="password" placeholder="••••••••" required />
+          <input v-model="reg.password" type="password" placeholder="at least 8 characters" minlength="8" maxlength="72" required />
         </div>
         <p v-if="regError" class="error-msg">{{ regError }}</p>
         <button type="submit" class="login-btn" :disabled="regLoading">

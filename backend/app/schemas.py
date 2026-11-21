@@ -1,14 +1,15 @@
 from datetime import datetime
 from typing import Any, List, Optional
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
 class UserCreate(BaseModel):
     email: EmailStr
-    username: str
-    password: str
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    # bcrypt only uses the first 72 bytes, so cap length there
+    password: str = Field(min_length=8, max_length=72)
 
 
 class UserOut(BaseModel):
@@ -82,8 +83,16 @@ class FlightOut(FlightCreate):
     mission_id: str
     source: str
     created_at: datetime
+    # Set only on upload: mission_id of an existing flight that looks identical
+    duplicate_of: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class FlightUpdate(BaseModel):
+    """Partial update – only fields that are sent are changed."""
+    notes: Optional[str] = Field(default=None, max_length=10_000)
+    tags: Optional[List[FlightTag]] = None
 
 
 class FlightSummary(BaseModel):

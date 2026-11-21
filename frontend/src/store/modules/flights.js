@@ -93,6 +93,7 @@ export default {
     },
 
     async deleteFlight({ commit, state }, flightId) {
+      commit('SET_ERROR', null)
       try {
         await api.delete(`/flights/${flightId}`)
         commit('REMOVE_FLIGHT', flightId)
