@@ -1,6 +1,6 @@
 import csv
 import io
-import math
+from xml.sax.saxutils import escape as xml_escape
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -61,7 +61,7 @@ def export_gpx(
     gpx = f"""<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="DroneVault Analytics">
   <trk>
-    <name>{flight.mission_id}</name>
+    <name>{xml_escape(flight.mission_id or "")}</name>
     <trkseg>
 {pts}
     </trkseg>
@@ -90,9 +90,9 @@ def export_kml(
     kml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>{flight.mission_id}</name>
+    <name>{xml_escape(flight.mission_id or "")}</name>
     <Placemark>
-      <name>{flight.mission_id}</name>
+      <name>{xml_escape(flight.mission_id or "")}</name>
       <LineString>
         <altitudeMode>absolute</altitudeMode>
         <coordinates>{coords}</coordinates>

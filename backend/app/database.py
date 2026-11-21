@@ -1,20 +1,41 @@
+import logging
+
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-from pydantic_settings import BaseSettings
+from sqlalchemy.orm import declarative_base, sessionmaker
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_SECRET = "change-me-in-production"
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    environment: str = "development"  # set ENVIRONMENT=production in prod
     database_url: str = "sqlite:///./skytraq.db"
-    secret_key: str = "change-me-in-production"
+    secret_key: str = DEFAULT_SECRET
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24 hours
+    # Comma-separated list of allowed CORS origins
+    cors_origins: str = "http://localhost:5173,http://localhost:80"
+    # Upload limits (protects the server from huge / malicious files)
+    max_upload_mb: int = 50
 
-    class Config:
-        env_file = ".env"
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 settings = Settings()
+
+_weak_secret = settings.secret_key in (DEFAULT_SECRET, "dev-secret-key-change-in-prod") or len(
+    settings.secret_key
+) < 16
+if _weak_secret:
+    if settings.environment.lower() == "production":
+        raise RuntimeError("SECRET_KEY is missing or insecure. Set a long random SECRET_KEY in production.")
+    logger.warning("Using a weak/default SECRET_KEY – fine for development, never for production.")
 
 engine = create_engine(
     settings.database_url,

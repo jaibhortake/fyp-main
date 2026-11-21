@@ -75,7 +75,7 @@ async function submit() {
     await store.dispatch('auth/login', { username: form.username, password: form.password })
     router.push('/')
   } catch (e) {
-    error.value = e.message || 'Authentication failed'
+    error.value = e.response?.data?.detail || e.message || 'Authentication failed'
   } finally {
     loading.value = false
   }
@@ -90,7 +90,10 @@ async function register() {
     Object.assign(form, { username: reg.username, password: reg.password })
     await submit()
   } catch (e) {
-    regError.value = e.message || 'Registration failed'
+    const detail = e.response?.data?.detail
+    // FastAPI validation errors arrive as a list of {msg, ...}
+    regError.value = (Array.isArray(detail) ? detail.map((d) => d.msg).join(', ') : detail)
+      || e.message || 'Registration failed'
   } finally {
     regLoading.value = false
   }

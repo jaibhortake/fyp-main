@@ -36,3 +36,6 @@ ssl/
 
 # Docker volumes (local bind mounts)
 data/
+
+# Build/debug scratch output
+frontend/build_*.txt

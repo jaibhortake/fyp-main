@@ -1,3 +1,4 @@
+import io
 import uuid
 from typing import List, Optional
 
@@ -5,7 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app import models, schemas, auth
-from app.database import get_db
+from app.database import get_db, settings
 from app.parsers import parse_dji_txt, parse_litchi_csv
 
 router = APIRouter()
@@ -78,11 +79,16 @@ async def upload_flight_log(
     current_user: models.User = Depends(auth.get_current_user),
 ):
     filename = (file.filename or "").lower()
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"File too large (max {settings.max_upload_mb} MB)")
+    stream = io.BytesIO(content)
     try:
         if filename.endswith(".csv"):
-            parsed = parse_litchi_csv(file.file)
+            parsed = parse_litchi_csv(stream)
         elif filename.endswith(".txt"):
-            parsed = parse_dji_txt(file.file)
+            parsed = parse_dji_txt(stream)
         else:
             raise HTTPException(status_code=422, detail="Unsupported file type. Upload .txt or .csv")
     except ValueError as e:

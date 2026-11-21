@@ -16,9 +16,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // A failed login attempt is a normal 401 – let the login form show the error.
+    const isLoginCall = (err.config?.url || '').includes('/auth/token')
+    if (err.response?.status === 401 && !isLoginCall) {
       localStorage.removeItem('token')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login') window.location.href = '/login'
     }
     return Promise.reject(err)
   },

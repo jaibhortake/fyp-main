@@ -10,7 +10,7 @@ export default {
   }),
 
   getters: {
-    isAuthenticated: () => true,
+    isAuthenticated: (state) => !!state.token,
   },
 
   mutations: {

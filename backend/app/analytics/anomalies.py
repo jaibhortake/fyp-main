@@ -14,55 +14,55 @@ THRESHOLDS = {
     "rc_signal":  {"warn": 50,   "critical": 30},   # lower is worse
 }
 
+# field, default value, lower_is_worse, value format, critical msg, warn msg
+_RULES = [
+    ("alt_m",     0,   False, "{:.0f}m",   "Critical altitude",  "High altitude"),
+    ("speed_ms",  0,   False, "{:.1f}m/s", "Critical speed",     "High speed"),
+    ("batt_pct",  100, True,  "{:.0f}%",   "Critical battery",   "Low battery"),
+    ("temp_c",    0,   False, "{:.0f}°C",  "Critical temp",      "High temp"),
+    ("rc_signal", 100, True,  "{:.0f}%",   "Critical RC signal", "Weak RC signal"),
+]
 
-def detect_anomalies(telemetry: list[dict[str, Any]]) -> list[dict]:
-    """Return a list of anomaly events found in telemetry samples."""
+DEDUP_WINDOW_SEC = 30
+
+
+def _breaches(value: float, limit: float, lower_is_worse: bool) -> bool:
+    return value <= limit if lower_is_worse else value >= limit
+
+
+def detect_anomalies(
+    telemetry: list[dict[str, Any]],
+    thresholds: dict[str, dict[str, float]] | None = None,
+) -> list[dict]:
+    """Return a list of anomaly events found in telemetry samples.
+
+    ``thresholds`` optionally overrides entries of ``THRESHOLDS`` per field.
+    """
+    limits = {**THRESHOLDS, **(thresholds or {})}
     events = []
 
     for sample in telemetry:
         t = sample.get("t", 0)
-
-        # Altitude
-        alt = sample.get("alt_m", 0)
-        if alt >= THRESHOLDS["alt_m"]["critical"]:
-            events.append({"t": t, "field": "alt_m", "value": alt, "level": "critical", "msg": f"Critical altitude {alt:.0f}m"})
-        elif alt >= THRESHOLDS["alt_m"]["warn"]:
-            events.append({"t": t, "field": "alt_m", "value": alt, "level": "warn", "msg": f"High altitude {alt:.0f}m"})
-
-        # Speed
-        spd = sample.get("speed_ms", 0)
-        if spd >= THRESHOLDS["speed_ms"]["critical"]:
-            events.append({"t": t, "field": "speed_ms", "value": spd, "level": "critical", "msg": f"Critical speed {spd:.1f}m/s"})
-        elif spd >= THRESHOLDS["speed_ms"]["warn"]:
-            events.append({"t": t, "field": "speed_ms", "value": spd, "level": "warn", "msg": f"High speed {spd:.1f}m/s"})
-
-        # Battery (inverted – low is bad)
-        batt = sample.get("batt_pct", 100)
-        if batt <= THRESHOLDS["batt_pct"]["critical"]:
-            events.append({"t": t, "field": "batt_pct", "value": batt, "level": "critical", "msg": f"Critical battery {batt:.0f}%"})
-        elif batt <= THRESHOLDS["batt_pct"]["warn"]:
-            events.append({"t": t, "field": "batt_pct", "value": batt, "level": "warn", "msg": f"Low battery {batt:.0f}%"})
-
-        # Temperature
-        temp = sample.get("temp_c", 0)
-        if temp >= THRESHOLDS["temp_c"]["critical"]:
-            events.append({"t": t, "field": "temp_c", "value": temp, "level": "critical", "msg": f"Critical temp {temp:.0f}°C"})
-        elif temp >= THRESHOLDS["temp_c"]["warn"]:
-            events.append({"t": t, "field": "temp_c", "value": temp, "level": "warn", "msg": f"High temp {temp:.0f}°C"})
-
-        # RC signal (inverted)
-        rc = sample.get("rc_signal", 100)
-        if rc <= THRESHOLDS["rc_signal"]["critical"]:
-            events.append({"t": t, "field": "rc_signal", "value": rc, "level": "critical", "msg": f"Critical RC signal {rc:.0f}%"})
-        elif rc <= THRESHOLDS["rc_signal"]["warn"]:
-            events.append({"t": t, "field": "rc_signal", "value": rc, "level": "warn", "msg": f"Weak RC signal {rc:.0f}%"})
+        for field, default, lower_is_worse, fmt, crit_msg, warn_msg in _RULES:
+            value = sample.get(field, default)
+            lim = limits[field]
+            if _breaches(value, lim["critical"], lower_is_worse):
+                level, msg = "critical", crit_msg
+            elif _breaches(value, lim["warn"], lower_is_worse):
+                level, msg = "warn", warn_msg
+            else:
+                continue
+            events.append({
+                "t": t, "field": field, "value": value, "level": level,
+                "msg": f"{msg} {fmt.format(value)}",
+            })
 
     # Deduplicate consecutive same-field events (keep first occurrence per 30s window)
     seen: dict[str, int] = {}
     deduped = []
     for ev in events:
         last = seen.get(ev["field"], -999)
-        if ev["t"] - last >= 30:
+        if ev["t"] - last >= DEDUP_WINDOW_SEC:
             deduped.append(ev)
             seen[ev["field"]] = ev["t"]
 

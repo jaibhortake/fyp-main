@@ -74,7 +74,7 @@ npm run dev
 ## Project Structure
 
 ```
-skytraq-analytics/
+fyp-main/
 ├── backend/
 │   └── app/
 │       ├── main.py          # FastAPI app, CORS, router registration

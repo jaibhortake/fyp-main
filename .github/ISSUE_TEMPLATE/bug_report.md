@@ -26,7 +26,7 @@ If applicable, add screenshots or paste log output.
 ## Environment
 - OS: [e.g. Ubuntu 22.04]
 - Browser: [e.g. Chrome 124]
-- SkyTraq version: [e.g. 1.2.0]
+- DroneVault version: [e.g. 1.2.0]
 - Deployment: [Docker / local dev]
 
 ## Additional Context

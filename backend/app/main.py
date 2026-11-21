@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
+from app.database import Base, engine, settings
 from app.routers import flights, auth, analytics, export
 
 # Create all tables on startup
@@ -15,10 +15,10 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
-# CORS – adjust origins for production
+# CORS – configure via CORS_ORIGINS env var (comma-separated)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:80"],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

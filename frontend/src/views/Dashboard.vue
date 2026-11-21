@@ -135,7 +135,9 @@ async function handleUpload(e) {
   try {
     await store.dispatch('flights/upload', file)
     await store.dispatch('analytics/fetchOverview')
-  } catch {}
+  } catch {
+    // Error message is already stored in the flights store (state.error)
+  }
   e.target.value = ''
 }
 

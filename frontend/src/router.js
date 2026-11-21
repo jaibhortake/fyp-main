@@ -16,4 +16,16 @@ const router = createRouter({
   routes,
 })
 
+// Auth guard: every route except those marked `meta.public` needs a token.
+router.beforeEach(async (to) => {
+  const authed = store.getters['auth/isAuthenticated']
+  if (!to.meta.public && !authed) return { name: 'Login' }
+  if (to.name === 'Login' && authed) return { name: 'Dashboard' }
+  if (authed && !store.state.auth.user) {
+    // Validates the stored token; on failure fetchMe logs out (clears the token).
+    await store.dispatch('auth/fetchMe')
+    if (!store.getters['auth/isAuthenticated'] && !to.meta.public) return { name: 'Login' }
+  }
+})
+
 export default router
