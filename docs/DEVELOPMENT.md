@@ -100,18 +100,25 @@ npm run lint        # ESLint
 
 ## Database Migrations
 
-The project uses `alembic` for migrations (configured but not yet initialised).
+Schema changes are managed with Alembic (`backend/app/migrations`). The API runs
+`app/migrate.py` on startup, which:
+
+- creates every table on a fresh database,
+- stamps a database created by older versions (via `create_all`, no `alembic_version`
+  table) at the `0001_baseline` revision, then applies newer migrations — existing
+  data is kept,
+- applies any pending migrations on an already-migrated database.
+
+To change the schema, edit `app/models.py`, then:
 
 ```bash
 cd backend
-alembic init migrations
-# edit migrations/env.py to import Base from app.database
-alembic revision --autogenerate -m "initial"
-alembic upgrade head
+alembic revision --autogenerate -m "describe the change"   # review the generated file!
+alembic upgrade head      # or just restart the API
+alembic check             # confirms models and migrations match
 ```
 
-In development, `Base.metadata.create_all(bind=engine)` in `main.py` handles
-schema creation automatically so migrations are optional during early development.
+`tests/test_migrations.py` covers the fresh and legacy-database paths.
 
 ---
 

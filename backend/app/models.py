@@ -58,6 +58,7 @@ class Battery(Base):
     capacity_mah = Column(Integer, default=0)
     cycle_count = Column(Integer, default=0)
     health_pct  = Column(Float, default=100.0)
+    notes       = Column(Text, default="")
     created_at  = Column(DateTime, default=datetime.utcnow)
 
     owner       = relationship("User", back_populates="batteries")

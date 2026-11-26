@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine, settings
-from app.routers import flights, auth, analytics, export
+from app.database import settings
+from app.migrate import run_migrations
+from app.routers import flights, auth, analytics, export, batteries
 
-# Create all tables on startup
-Base.metadata.create_all(bind=engine)
+# Create / upgrade tables on startup (Alembic migrations, see app/migrations)
+run_migrations()
 
 app = FastAPI(
     title="DroneVault Analytics API",
@@ -28,6 +29,7 @@ app.include_router(auth.router,      prefix="/api/auth",      tags=["Auth"])
 app.include_router(flights.router,   prefix="/api/flights",   tags=["Flights"])
 app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 app.include_router(export.router,    prefix="/api/export",    tags=["Export"])
+app.include_router(batteries.router, prefix="/api/batteries", tags=["Batteries"])
 
 
 @app.get("/api/health", tags=["Health"])

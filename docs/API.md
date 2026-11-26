@@ -149,3 +149,26 @@ Download flight path as GPX.
 ### GET /api/export/kml/{flight_id}
 
 Download flight path as KML.
+
+## Batteries
+
+A per-user registry for naming packs and recording capacity / notes. Health and
+cycle stats still come from flight logs (`/api/analytics/battery-health`), which
+now shows a registered pack's `label` instead of its serial.
+
+### GET /api/batteries
+
+List your registered packs: `[{id, serial, label, capacity_mah, notes, created_at}]`.
+
+### POST /api/batteries
+
+Body: `{"serial": "0AB1C2", "label": "Pack A", "capacity_mah": 5000, "notes": ""}`
+(only `serial` is required). `409` if you already registered that serial.
+
+### PATCH /api/batteries/{id}
+
+Partial update of `label`, `capacity_mah`, `notes`. The serial cannot change.
+
+### DELETE /api/batteries/{id}
+
+Removes the registry entry only; flights that used the pack are untouched.

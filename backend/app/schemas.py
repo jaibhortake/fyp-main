@@ -130,3 +130,30 @@ class BatteryHealthOut(BaseModel):
     cycle_count: int
     avg_end_pct: float
     flights_count: int
+
+
+# ── Batteries (user-managed registry) ─────────────────────────────────────────
+
+class BatteryCreate(BaseModel):
+    serial: str = Field(min_length=1, max_length=64)
+    label: str = Field(default="", max_length=64)
+    capacity_mah: int = Field(default=0, ge=0, le=100_000)
+    notes: str = Field(default="", max_length=2_000)
+
+
+class BatteryUpdate(BaseModel):
+    """Partial update – the serial is the pack's identity and can't change."""
+    label: Optional[str] = Field(default=None, max_length=64)
+    capacity_mah: Optional[int] = Field(default=None, ge=0, le=100_000)
+    notes: Optional[str] = Field(default=None, max_length=2_000)
+
+
+class BatteryOut(BaseModel):
+    id: int
+    serial: str
+    label: Optional[str] = ""
+    capacity_mah: Optional[int] = 0
+    notes: Optional[str] = ""
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

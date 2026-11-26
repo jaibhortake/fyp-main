@@ -46,7 +46,16 @@ def battery_health(
     flights = db.query(models.Flight).filter(
         models.Flight.owner_id == current_user.id
     ).all()
-    return compute_battery_health(flights)
+    results = compute_battery_health(flights)
+    # Use the pilot's own name for a pack when they've registered one.
+    labels = {
+        b.serial: b.label
+        for b in db.query(models.Battery).filter(models.Battery.owner_id == current_user.id)
+        if b.label
+    }
+    for r in results:
+        r["label"] = labels.get(r["serial"], r["label"])
+    return results
 
 
 @router.get("/report/pdf")
