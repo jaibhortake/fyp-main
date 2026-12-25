@@ -1,0 +1,15 @@
+file,source,samples,rule_only_events,hybrid_events,additional_events_from_statistical_layer,new_event_types_contributed
+demo_flight.csv,LITCHI,200,8,11,3,alt_m_outlier;speed_ms_outlier
+demo_flight_1_figure8_statue_liberty.csv,LITCHI,240,0,0,0,-
+demo_flight_1_statue_of_liberty.csv,LITCHI,180,4,6,2,speed_ms_outlier
+demo_flight_2_eiffel_tower.csv,LITCHI,180,4,6,2,speed_ms_outlier
+demo_flight_2_spiral_eiffel.csv,LITCHI,180,5,5,0,-
+demo_flight_3_grid_sydney.csv,LITCHI,300,0,0,0,-
+demo_flight_3_sydney_opera_house.csv,LITCHI,180,4,6,2,speed_ms_outlier
+demo_flight_4_colosseum.csv,LITCHI,180,4,6,2,speed_ms_outlier
+demo_flight_4_outback_colosseum.csv,LITCHI,120,8,8,0,-
+demo_flight_5_golden_gate.csv,LITCHI,180,4,6,2,speed_ms_outlier
+demo_flight_5_random_goldengate.csv,LITCHI,300,1,1,0,-
+demo_flight_6_mount_fuji.csv,LITCHI,180,4,6,2,speed_ms_outlier
+dji_csv.csv,LITCHI,123,0,0,0,-
+parrot_anafi_demo.csv,PARROT,60,0,5,5,rc_signal_outlier
