@@ -7,13 +7,7 @@ A privacy-first, self-hosted dashboard for organizing and analysing DJI, Litchi 
 ---
 
 
-[📹 Watch the demo](docs/media/demo.mp4) — the previous embedded player link above had gone
-dead (a GitHub user-attachments asset link, not a committed file, so it breaks if re-uploaded
-or removed). This one is a real file in the repo, so the link itself won't rot; GitHub renders
-it as a clickable download rather than an inline player. To restore the nicer auto-playing
-embed, open this file in the GitHub web editor, delete this line, and drag-and-drop
-`docs/media/demo.mp4` into the editor at this spot — GitHub will generate a fresh
-`user-attachments` link and embed it inline automatically.
+[📹 Watch the demo](docs/media/demo.mp4) 
 
 
 
